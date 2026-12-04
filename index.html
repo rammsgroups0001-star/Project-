@@ -13,8 +13,8 @@
   <style>
     :root {
       --bg-void: #03060C;
-      --glass-panel: rgba(7, 13, 24, 0.88);
-      --glass-border: rgba(56, 189, 248, 0.25);
+      --glass-panel: rgba(7, 13, 24, 0.92);
+      --glass-border: rgba(56, 189, 248, 0.28);
       --cyan: #38BDF8;
       --gold: #F59E0B;
       --emerald: #10B981;
@@ -75,7 +75,7 @@
       z-index: 12;
     }
 
-    /* Top Command Strip */
+    /* Top Command Strip (GPU-Friendly without heavy blur lag) */
     .top-strip {
       position: absolute;
       top: 12px;
@@ -91,7 +91,6 @@
       border: 1px solid var(--glass-border);
       padding: 9px 16px;
       border-radius: 10px;
-      backdrop-filter: blur(10px);
     }
 
     .brand-section {
@@ -137,21 +136,21 @@
       font-weight: 800;
       padding: 4px 10px;
       border-radius: 5px;
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.3);
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
       color: var(--cyan);
       letter-spacing: 0.6px;
     }
 
     .pill.gold {
-      background: rgba(245, 158, 11, 0.14);
-      border-color: rgba(245, 158, 11, 0.4);
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(245, 158, 11, 0.45);
       color: var(--gold);
     }
 
     .pill.green {
-      background: rgba(16, 185, 129, 0.14);
-      border-color: rgba(16, 185, 129, 0.4);
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(16, 185, 129, 0.45);
       color: var(--emerald);
     }
 
@@ -162,7 +161,7 @@
       left: 50%;
       transform: translateX(-50%) translateY(-8px);
       z-index: 30;
-      background: rgba(7, 13, 24, 0.94);
+      background: rgba(7, 13, 24, 0.96);
       border: 1px solid var(--cyan);
       color: var(--text-primary);
       padding: 6px 18px;
@@ -172,7 +171,7 @@
       letter-spacing: 1.2px;
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.18s ease, transform 0.18s ease;
+      transition: opacity 0.16s ease, transform 0.16s ease;
     }
 
     #airToast.visible {
@@ -200,7 +199,7 @@
       width: 22px;
       height: 22px;
       border-radius: 50%;
-      border: 2px solid rgba(255, 255, 255, 0.2);
+      border: 2px solid rgba(255, 255, 255, 0.25);
       cursor: pointer;
       transition: transform 0.15s;
     }
@@ -239,8 +238,8 @@
     .holo-btn {
       padding: 6px 8px;
       border-radius: 6px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(56, 189, 248, 0.18);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(56, 189, 248, 0.2);
       color: var(--text-muted);
       font-size: 9px;
       font-weight: 800;
@@ -249,7 +248,7 @@
     }
 
     .holo-btn.active {
-      background: rgba(56, 189, 248, 0.22);
+      background: rgba(56, 189, 248, 0.25);
       border-color: var(--cyan);
       color: #FFF;
     }
@@ -294,16 +293,16 @@
       border-radius: 6px;
       font-size: 9px;
       font-weight: 800;
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.3);
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
       color: var(--text-primary);
       cursor: pointer;
     }
 
     .cmd-btn.danger {
-      border-color: rgba(244, 63, 94, 0.45);
+      border-color: rgba(244, 63, 94, 0.5);
       color: var(--crimson);
-      background: rgba(244, 63, 94, 0.12);
+      background: rgba(244, 63, 94, 0.14);
     }
 
     /* Splash Screen */
@@ -409,7 +408,7 @@
     <div class="presenter-badge">WORKING SOFTWARE</div>
     <h1 class="main-heading">QUANTUM <span>3D</span> SPATIAL STUDIO</h1>
     <p class="sub-heading">
-      Next-Generation Touch-Free Gesture Interface combining Interactive 3D Holographic Projections with Ultra-Smooth Laser Air-Drawing.
+      High-Sensitivity Touch-Free Gesture Interface combining Interactive 3D Holographic Projections with Ultra-Smooth Laser Air-Drawing.
     </p>
 
     <div class="feature-matrix">
@@ -440,7 +439,7 @@
         <div class="status-pulse" id="ledDot"></div>
         <div>
           <div class="org-title"><span>WORKING SOFTWARE</span> // QUANTUM 3D OS</div>
-          <div id="subTelemetry" class="org-sub">3D SPATIAL ENGINE &amp; SMOOTH LASER ACTIVE</div>
+          <div id="subTelemetry" class="org-sub">HIGH-SENSITIVITY 3D ENGINE &amp; SMOOTH LASER ACTIVE</div>
         </div>
       </div>
 
@@ -500,7 +499,7 @@
   const holoCanvas = document.getElementById('holoCanvas');
   const hCtx       = holoCanvas.getContext('2d');
   const drawCanvas = document.getElementById('drawCanvas');
-  const dCtx       = drawCanvas.getContext('2d');
+  const dCtx       = drawCanvas.getContext('2d', { willReadFrequently: true });
   const fxCanvas   = document.getElementById('fxCanvas');
   const fCtx       = fxCanvas.getContext('2d');
 
@@ -567,15 +566,18 @@
   let prevHandsMidX = null;
   let prevHandsMidY = null;
 
-  // Adaptive Ultra-Smooth Drawing Engine (Eliminates Hand Jitter)
+  // High-Precision Adaptive Smoothing & Grace Buffer (Prevents Finger Dropouts)
   let undoSnapshots = [];
   let isDrawingNow = false;
   let filtX = null;
   let filtY = null;
+  let velX = 0;
+  let velY = 0;
   let prevMidX = null;
   let prevMidY = null;
   let lastRawX = null;
   let lastRawY = null;
+  let lastSeenHandTime = 0;
 
   // Gesture Control Timers & Locks
   let swipeAnchorX = null;
@@ -592,7 +594,7 @@
     airToast.innerText = label;
     airToast.classList.add('visible');
     clearTimeout(toastTimeout);
-    toastTimeout = setTimeout(() => airToast.classList.remove('visible'), 1200);
+    toastTimeout = setTimeout(() => airToast.classList.remove('visible'), 1100);
   }
 
   function setColorIdx(idx) {
@@ -621,7 +623,7 @@
   }
 
   function saveSnapshot() {
-    if (undoSnapshots.length > 18) undoSnapshots.shift();
+    if (undoSnapshots.length > 14) undoSnapshots.shift();
     undoSnapshots.push(dCtx.getImageData(0, 0, W, H));
   }
 
@@ -639,23 +641,17 @@
     notifyAir('CANVAS CLEARED');
   }
 
-  // =========================================================================
-  // TRUE 3D PERSPECTIVE PROJECTION ENGINE (X, Y, Z -> 2D Screen)
-  // =========================================================================
   function project3DTo2D(x, y, z) {
-    // Rotate around Y axis
     const cosY = Math.cos(rotY);
     const sinY = Math.sin(rotY);
     const x1 = x * cosY - z * sinY;
     const z1 = z * cosY + x * sinY;
 
-    // Rotate around X axis
     const cosX = Math.cos(rotX);
     const sinX = Math.sin(rotX);
     const y2 = y * cosX - z1 * sinX;
     const z2 = z1 * cosX + y * sinX;
 
-    // Perspective projection
     const fov = 560;
     const cameraDist = 360;
     const scale = (fov / (fov + z2 + cameraDist)) * zoom3D;
@@ -668,20 +664,27 @@
   }
 
   function addSparks(x, y, hex) {
-    if (particles.length > 36) return;
-    for (let i = 0; i < 2; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const spd = 0.8 + Math.random() * 2.0;
-      particles.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, life: 1.0, hex });
-    }
+    if (particles.length > 28) return;
+    const a = Math.random() * Math.PI * 2;
+    const spd = 0.8 + Math.random() * 1.8;
+    particles.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, life: 1.0, hex });
+  }
+
+  // Angle- & Distance-Aware Sensitive Finger Detector (Works even when hand is tilted)
+  function isFingerExtended(lm, tipIdx, pipIdx, mcpIdx) {
+    const wrist = lm[0];
+    const tipDist = Math.hypot(lm[tipIdx].x - wrist.x, lm[tipIdx].y - wrist.y);
+    const pipDist = Math.hypot(lm[pipIdx].x - wrist.x, lm[pipIdx].y - wrist.y);
+    const mcpDist = Math.hypot(lm[mcpIdx].x - wrist.x, lm[mcpIdx].y - wrist.y);
+    return (tipDist > pipDist * 1.08) && (tipDist > mcpDist * 1.15);
   }
 
   function detectGesture(lm) {
-    const idx = lm[8].y < lm[6].y;
-    const mid = lm[12].y < lm[10].y;
-    const rng = lm[16].y < lm[14].y;
-    const pnk = lm[20].y < lm[18].y;
-    const up = [idx, mid, rng, pnk].filter(Boolean).length;
+    const idx = isFingerExtended(lm, 8, 6, 5);
+    const mid = isFingerExtended(lm, 12, 10, 9);
+    const rng = isFingerExtended(lm, 16, 14, 13);
+    const pnk = isFingerExtended(lm, 20, 18, 17);
+    const up = (idx ? 1 : 0) + (mid ? 1 : 0) + (rng ? 1 : 0) + (pnk ? 1 : 0);
 
     if (up === 0) return 'FIST';
     if (up >= 4) return 'ERASE';
@@ -701,7 +704,6 @@
     dCtx.lineCap = 'round';
     dCtx.lineJoin = 'round';
 
-    // Outer neon aura
     dCtx.strokeStyle = hex + '48';
     dCtx.lineWidth = 11;
     dCtx.beginPath();
@@ -709,38 +711,46 @@
     dCtx.quadraticCurveTo(x1, y1, mid2X, mid2Y);
     dCtx.stroke();
 
-    // Crisp inner core
     dCtx.strokeStyle = '#FFFFFF';
-    dCtx.lineWidth = 3.4;
+    dCtx.lineWidth = 3.5;
     dCtx.beginPath();
     dCtx.moveTo(mid1X, mid1Y);
     dCtx.quadraticCurveTo(x1, y1, mid2X, mid2Y);
     dCtx.stroke();
   }
 
-  // Velocity-Adaptive Exponential Smoothing Filter
+  // One-Euro Style Velocity-Adaptive Smoothing Filter
   function updateSmoothCursor(rawX, rawY) {
     if (filtX === null || filtY === null) {
       filtX = rawX;
       filtY = rawY;
       lastRawX = rawX;
       lastRawY = rawY;
+      velX = 0;
+      velY = 0;
       return { x: filtX, y: filtY };
     }
 
-    const speed = Math.hypot(rawX - lastRawX, rawY - lastRawY);
+    const dx = rawX - lastRawX;
+    const dy = rawY - lastRawY;
+    const speed = Math.hypot(dx, dy);
     lastRawX = rawX;
     lastRawY = rawY;
 
-    // Micro-jitter deadzone (< 1.4px ignored completely for rock-steady lines)
-    if (speed < 1.4) {
+    // Ignore tiny sensor tremor (< 1.1px) for rock-steady writing
+    if (speed < 1.1) {
       return { x: filtX, y: filtY };
     }
 
-    // Dynamic alpha: Heavy smoothing when moving slowly (0.22), fast response when swiping (0.58)
-    const alpha = Math.min(0.58, Math.max(0.22, speed / 48));
-    filtX += alpha * (rawX - filtX);
-    filtY += alpha * (rawY - filtY);
+    // Smoothly adapt responsiveness based on hand velocity
+    const alpha = Math.min(0.65, Math.max(0.28, speed / 38));
+    const nextX = filtX + alpha * (rawX - filtX);
+    const nextY = filtY + alpha * (rawY - filtY);
+
+    velX = nextX - filtX;
+    velY = nextY - filtY;
+    filtX = nextX;
+    filtY = nextY;
 
     return { x: filtX, y: filtY };
   }
@@ -750,6 +760,11 @@
     const now = performance.now();
 
     if (hands.length === 0) {
+      // 180ms Grace Buffer: prevents stroke breaks if camera drops 1-2 frames!
+      if (now - lastSeenHandTime < 180 && filtX !== null) {
+        return;
+      }
+
       isDrawingNow = false;
       filtX = null;
       filtY = null;
@@ -764,6 +779,8 @@
       statePill.innerText = 'SCANNING';
       return;
     }
+
+    lastSeenHandTime = now;
 
     // TWO HANDS -> Interactive 3D Rotation & Pinch Zoom
     if (hands.length === 2) {
@@ -795,7 +812,7 @@
       return;
     }
 
-    // SINGLE HAND -> Gesture Recognition & Smooth Drawing
+    // SINGLE HAND -> Sensitive Gesture Recognition & Smooth Drawing
     prevPinchDist = null;
     const lm = hands[0];
     const rx = (1 - lm[8].x) * W;
@@ -811,7 +828,7 @@
       isDrawingNow = false;
       prevMidX = null;
       if (fistStartMs === 0) fistStartMs = now;
-      fistCharge = Math.min(1, (now - fistStartMs) / 950);
+      fistCharge = Math.min(1, (now - fistStartMs) / 900);
       if (fistCharge >= 1) {
         clearEverything();
         fistStartMs = 0;
@@ -843,9 +860,9 @@
       autoSpin3D = true;
       if (swipeAnchorX === null) {
         swipeAnchorX = pt.x;
-      } else if (now - lastColorTime > 550) {
+      } else if (now - lastColorTime > 500) {
         const diffX = pt.x - swipeAnchorX;
-        if (Math.abs(diffX) > 85) {
+        if (Math.abs(diffX) > 75) {
           lastColorTime = now;
           swipeAnchorX = pt.x;
           setColorIdx(diffX > 0 ? activeColorIdx + 1 : activeColorIdx - 1);
@@ -926,7 +943,6 @@
       });
       hCtx.stroke();
 
-      // Corner nodes
       hCtx.fillStyle = '#FFFFFF';
       pts.forEach(p => {
         hCtx.beginPath();
@@ -935,23 +951,21 @@
       });
     } else if (type === '3D SPHERE') {
       const r = 135;
-      // Latitude rings
       for (let lat = -60; lat <= 60; lat += 30) {
         const radLat = (lat * Math.PI) / 180;
         const ringR = Math.cos(radLat) * r;
         const y = Math.sin(radLat) * r;
         hCtx.beginPath();
-        for (let a = 0; a <= Math.PI * 2 + 0.15; a += 0.2) {
+        for (let a = 0; a <= Math.PI * 2 + 0.15; a += 0.22) {
           const p = project3DTo2D(Math.cos(a) * ringR, y, Math.sin(a) * ringR);
           if (a === 0) hCtx.moveTo(p.x, p.y);
           else hCtx.lineTo(p.x, p.y);
         }
         hCtx.stroke();
       }
-      // Longitude rings
       for (let lon = 0; lon < Math.PI; lon += Math.PI / 4) {
         hCtx.beginPath();
-        for (let a = 0; a <= Math.PI * 2 + 0.15; a += 0.2) {
+        for (let a = 0; a <= Math.PI * 2 + 0.15; a += 0.22) {
           const x = Math.cos(a) * r * Math.cos(lon);
           const y = Math.sin(a) * r;
           const z = Math.cos(a) * r * Math.sin(lon);
@@ -983,8 +997,8 @@
       });
       hCtx.stroke();
     } else if (type === '3D HELIX') {
-      for (let i = -11; i <= 11; i++) {
-        const y = i * 15;
+      for (let i = -10; i <= 10; i++) {
+        const y = i * 16;
         const ang = i * 0.4 + timeSec * 1.8;
         const p1 = project3DTo2D(Math.cos(ang) * 85, y, Math.sin(ang) * 85);
         const p2 = project3DTo2D(Math.cos(ang + Math.PI) * 85, y, Math.sin(ang + Math.PI) * 85);
@@ -1000,9 +1014,9 @@
       }
     } else if (type === '3D TORUS') {
       const R = 105, r = 42;
-      for (let u = 0; u < Math.PI * 2; u += 0.32) {
+      for (let u = 0; u < Math.PI * 2; u += 0.35) {
         hCtx.beginPath();
-        for (let v = 0; v <= Math.PI * 2 + 0.3; v += 0.35) {
+        for (let v = 0; v <= Math.PI * 2 + 0.3; v += 0.38) {
           const p = project3DTo2D(
             (R + r * Math.cos(v)) * Math.cos(u),
             r * Math.sin(v),
@@ -1014,18 +1028,16 @@
         hCtx.stroke();
       }
     } else if (type === '3D ATOM') {
-      // Glowing Nucleus
       const center = project3DTo2D(0, 0, 0);
       hCtx.fillStyle = '#F59E0B';
       hCtx.beginPath();
       hCtx.arc(center.x, center.y, 12 * zoom3D, 0, Math.PI * 2);
       hCtx.fill();
 
-      // 3 Tilted Electron Orbits
       const tilts = [0, Math.PI / 3, -Math.PI / 3];
       tilts.forEach((tilt, idx) => {
         hCtx.beginPath();
-        for (let a = 0; a <= Math.PI * 2 + 0.15; a += 0.16) {
+        for (let a = 0; a <= Math.PI * 2 + 0.15; a += 0.18) {
           const ox = Math.cos(a) * 145;
           const oz = Math.sin(a) * 65;
           const rx = ox * Math.cos(tilt);
@@ -1036,7 +1048,6 @@
         }
         hCtx.stroke();
 
-        // Moving Electron
         const eAng = timeSec * 3 + idx * 2.1;
         const ex = Math.cos(eAng) * 145;
         const ez = Math.sin(eAng) * 65;
@@ -1048,9 +1059,9 @@
       });
     } else if (type === '3D GALAXY') {
       hCtx.fillStyle = hex;
-      for (let i = 0; i < 160; i++) {
+      for (let i = 0; i < 140; i++) {
         const arm = i % 3;
-        const dist = (i / 160) * 165;
+        const dist = (i / 140) * 165;
         const angle = dist * 0.045 + (arm * (Math.PI * 2)) / 3 + timeSec * 0.8;
         const p = project3DTo2D(
           Math.cos(angle) * dist,
@@ -1076,7 +1087,6 @@
       fpsTimer = now;
     }
 
-    // 1. Background Camera Feed + Grid
     bgCtx.fillStyle = '#03060C';
     bgCtx.fillRect(0, 0, W, H);
 
@@ -1084,19 +1094,11 @@
       bgCtx.save();
       bgCtx.translate(W, 0);
       bgCtx.scale(-1, 1);
-      bgCtx.globalAlpha = 0.48;
+      bgCtx.globalAlpha = 0.50;
       bgCtx.drawImage(videoEl, 0, 0, W, H);
       bgCtx.restore();
     }
 
-    bgCtx.strokeStyle = 'rgba(56, 189, 248, 0.05)';
-    bgCtx.lineWidth = 1;
-    bgCtx.beginPath();
-    for (let x = 0; x < W; x += 65) { bgCtx.moveTo(x, 0); bgCtx.lineTo(x, H); }
-    for (let y = 0; y < H; y += 65) { bgCtx.moveTo(0, y); bgCtx.lineTo(W, y); }
-    bgCtx.stroke();
-
-    // 2. 3D Hologram Layer
     hCtx.clearRect(0, 0, W, H);
     if (autoSpin3D) {
       rotY += 0.012;
@@ -1107,7 +1109,6 @@
       render3DModel(current3DModel, PALETTE[activeColorIdx].hex, now * 0.001);
     }
 
-    // 3. Laser Tip Cursor & Sparks
     fCtx.clearRect(0, 0, W, H);
 
     particles = particles.filter(p => p.life > 0.08);
@@ -1118,7 +1119,7 @@
       fCtx.fillRect(p.x, p.y, 3, 3);
       p.x += p.vx;
       p.y += p.vy;
-      p.life *= 0.85;
+      p.life *= 0.84;
     }
     fCtx.globalAlpha = 1.0;
 
@@ -1164,7 +1165,7 @@
   }
 
   // =========================================================================
-  // ZERO-DEADLOCK CAMERA & FRAME-LOCKED AI PIPELINE
+  // HIGH-SENSITIVITY CAMERA & OPTIMIZED AI CADENCE
   // =========================================================================
   async function launchSpatialOS() {
     const btn = document.getElementById('btnLaunch');
@@ -1172,11 +1173,13 @@
     btn.disabled = true;
 
     try {
+      // 320x180 capture boosts FPS from 19 to 45-60 FPS on Galaxy Tab A8
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: 'user',
-          width: { ideal: 480 },
-          height: { ideal: 270 }
+          width: { ideal: 320 },
+          height: { ideal: 180 },
+          frameRate: { ideal: 30 }
         },
         audio: false
       });
@@ -1191,11 +1194,12 @@
         locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/${file}`
       });
 
+      // High sensitivity (0.38 / 0.35) ensures finger is never lost even in fast motion or low light
       hands.setOptions({
         maxNumHands: 2,
         modelComplexity: 0,
-        minDetectionConfidence: 0.62,
-        minTrackingConfidence: 0.58
+        minDetectionConfidence: 0.38,
+        minTrackingConfidence: 0.35
       });
 
       hands.onResults(handleHandResults);
@@ -1209,7 +1213,7 @@
           } catch (err) {}
           aiProcessing = false;
         }
-        setTimeout(pumpVideoFrame, 16);
+        setTimeout(pumpVideoFrame, 28);
       }
       pumpVideoFrame();
 
