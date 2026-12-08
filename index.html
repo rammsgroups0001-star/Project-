@@ -247,7 +247,7 @@
       border: 1px solid rgba(255, 255, 255, 0.1);
       padding: 8px;
       border-radius: 10px;
-      max-height: 72vh;
+      max-height: 74vh;
       overflow-y: auto;
     }
     .dockLabel {
@@ -257,6 +257,23 @@
       text-align: center;
       letter-spacing: 1px;
       margin-bottom: 2px;
+    }
+    .navRow {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 3px;
+    }
+    .navMiniBtn {
+      flex: 1;
+      padding: 4px 5px;
+      border-radius: 4px;
+      border: 1px solid rgba(226, 184, 87, 0.45);
+      background: rgba(226, 184, 87, 0.14);
+      color: #E2B857;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 8px;
+      font-weight: 800;
+      cursor: pointer;
     }
     .meshBtn {
       padding: 5px 8px;
@@ -378,6 +395,10 @@
     <!-- Right 3D Meshes Dock -->
     <aside id="rightDock" class="rightDock">
       <div class="dockLabel">3D MESHES</div>
+      <div class="navRow">
+        <button id="prevMeshBtn" class="navMiniBtn">◀ PREV</button>
+        <button id="nextMeshBtn" class="navMiniBtn">NEXT ▶</button>
+      </div>
     </aside>
 
     <!-- Bottom Credits & Controls -->
@@ -442,11 +463,11 @@
       isDrawing: false,
       lastSeenMs: 0,
       lastUiState: 'READY',
-      stableGesture: 'HOVER',
-      candidateGesture: 'HOVER',
-      candidateFrames: 0,
+      // 2-Finger & 3-Finger Forward/Reverse Controls
+      twoStartX: null,
       lastColorSwitchMs: 0,
-      threeLock: false,
+      threeStartX: null,
+      lastModelSwitchMs: 0,
       fistStartMs: 0,
       fistCharge: 0,
       cursor: null,
@@ -468,6 +489,8 @@
     const fpsPill = document.getElementById('fpsPill');
     const leftDock = document.getElementById('leftDock');
     const rightDock = document.getElementById('rightDock');
+    const prevMeshBtn = document.getElementById('prevMeshBtn');
+    const nextMeshBtn = document.getElementById('nextMeshBtn');
     const camBtn = document.getElementById('camBtn');
     const undoBtn = document.getElementById('undoBtn');
     const clearBtn = document.getElementById('clearBtn');
@@ -481,7 +504,7 @@
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => {
         toastEl.style.display = 'none';
-      }, 1000);
+      }, 950);
     }
 
     function selectColor(idx) {
@@ -520,6 +543,17 @@
       btn.textContent = m;
       btn.addEventListener('click', () => selectModel(idx));
       rightDock.appendChild(btn);
+    });
+
+    prevMeshBtn.addEventListener('click', () => selectModel(st.modelIdx - 1));
+    nextMeshBtn.addEventListener('click', () => selectModel(st.modelIdx + 1));
+
+    // Keyboard Backup Shortcuts (Left/Right = 3D Model Reverse/Forward, Up/Down = Color)
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') selectModel(st.modelIdx + 1);
+      else if (e.key === 'ArrowLeft') selectModel(st.modelIdx - 1);
+      else if (e.key === 'ArrowDown') selectColor(st.colorIdx + 1);
+      else if (e.key === 'ArrowUp') selectColor(st.colorIdx - 1);
     });
 
     function saveUndoSnapshot() {
@@ -612,40 +646,47 @@
         }
       }
 
-      function isExtended(lm, tip, pip, mcp) {
+      // Extension ratio relative to PIP joint (invariant to hand angle & distance)
+      function getExtRatio(lm, tip, pip) {
         const wrist = lm[0];
         const dTip = Math.hypot(lm[tip].x - wrist.x, lm[tip].y - wrist.y);
         const dPip = Math.hypot(lm[pip].x - wrist.x, lm[pip].y - wrist.y);
-        const dMcp = Math.hypot(lm[mcp].x - wrist.x, lm[mcp].y - wrist.y);
-        return dTip > dPip * 1.05 && dTip > dMcp * 1.10;
+        return dTip / Math.max(0.001, dPip);
       }
 
-      function classifyHandRaw(lm) {
-        const idx = isExtended(lm, 8, 6, 5);
-        const mid = isExtended(lm, 12, 10, 9);
-        const rng = isExtended(lm, 16, 14, 13);
-        const pnk = isExtended(lm, 20, 18, 17);
-        const count = (idx ? 1 : 0) + (mid ? 1 : 0) + (rng ? 1 : 0) + (pnk ? 1 : 0);
+      function classifyHand(lm) {
+        const rIdx = getExtRatio(lm, 8, 6);
+        const rMid = getExtRatio(lm, 12, 10);
+        const rRng = getExtRatio(lm, 16, 14);
+        const rPnk = getExtRatio(lm, 20, 18);
 
-        if (count === 0) return 'FIST';
-        if (count >= 4) return 'ERASE';
-        if (idx && mid && rng && !pnk) return 'THREE';
-        if (idx && mid && !rng && !pnk) return 'TWO';
-        if (idx && !mid && !rng && !pnk) return 'DRAW';
+        // 1. Open Palm (4-5 fingers clearly extended) -> Instant pen lift & Erase
+        if (rIdx > 1.05 && rMid > 1.05 && rRng > 1.04 && rPnk > 1.04) {
+          return 'ERASE';
+        }
+
+        // 2. Three Fingers (Index + Middle + Ring up; Pinky lower than Ring) -> 3D Model Forward/Reverse
+        if (rIdx > 1.04 && rMid > 1.04 && rRng > 1.02 && (rRng - rPnk) > 0.04) {
+          return 'THREE';
+        }
+
+        // 3. Two Fingers / Peace Sign (Index + Middle up; Ring clearly lower than Middle) -> Color Switch & Pen Lift
+        if (rIdx > 1.04 && rMid > 1.04 && (rMid - rRng) > 0.05) {
+          return 'TWO';
+        }
+
+        // 4. Fist (All fingers folded) -> Clear Canvas (1.4s hold)
+        if (rIdx < 0.99 && rMid < 0.99 && rRng < 0.99 && rPnk < 0.99) {
+          return 'FIST';
+        }
+
+        // 5. Sticky Draw Lock: Once drawing starts, keep drawing until another gesture triggers
+        const drawThreshold = st.isDrawing ? 0.98 : 1.05;
+        if (rIdx > drawThreshold && rIdx > rMid + 0.06) {
+          return 'DRAW';
+        }
+
         return 'HOVER';
-      }
-
-      function getStableGesture(raw) {
-        if (raw === st.candidateGesture) {
-          st.candidateFrames++;
-        } else {
-          st.candidateGesture = raw;
-          st.candidateFrames = 1;
-        }
-        if (st.candidateFrames >= 2) {
-          st.stableGesture = raw;
-        }
-        return st.stableGesture;
       }
 
       function filterPoint(rx, ry) {
@@ -661,7 +702,7 @@
         st.lastRawX = rx;
         st.lastRawY = ry;
 
-        const alpha = Math.min(0.84, Math.max(0.42, 0.42 + speed / 38));
+        const alpha = Math.min(0.86, Math.max(0.45, 0.45 + speed / 36));
         st.filtX += alpha * (rx - st.filtX);
         st.filtY += alpha * (ry - st.filtY);
         return { x: st.filtX, y: st.filtY };
@@ -698,7 +739,7 @@
         const H = window.innerHeight;
 
         if (hands.length === 0) {
-          if (now - st.lastSeenMs < 140 && st.filtX !== null) {
+          if (now - st.lastSeenMs < 130 && st.filtX !== null) {
             return;
           }
           st.isDrawing = false;
@@ -708,7 +749,8 @@
           st.prevPinch = null;
           st.fistStartMs = 0;
           st.fistCharge = 0;
-          st.threeLock = false;
+          st.twoStartX = null;
+          st.threeStartX = null;
           st.cursor = null;
           st.autoSpin = true;
           setGestureIfChanged('SCANNING');
@@ -724,7 +766,7 @@
           if (d1 < d0) primaryHand = hands[1];
         }
 
-        const primaryGesture = getStableGesture(classifyHandRaw(primaryHand));
+        const primaryGesture = classifyHand(primaryHand);
 
         if (hands.length >= 2 && primaryGesture !== 'DRAW') {
           st.isDrawing = false;
@@ -763,14 +805,16 @@
         setGestureIfChanged(primaryGesture);
         st.cursor = { x: pt.x, y: pt.y, mode: primaryGesture };
 
-        // 1.4s Fist Hold to Clear
+        // FIST: 1.45s Hold to Clear
         if (primaryGesture === 'FIST') {
           st.isDrawing = false;
           st.prevMidDrawX = null;
+          st.twoStartX = null;
+          st.threeStartX = null;
           if (st.fistStartMs === 0) st.fistStartMs = now;
           const elapsed = now - st.fistStartMs;
-          if (elapsed > 250) {
-            st.fistCharge = Math.min(1, (elapsed - 250) / 1150);
+          if (elapsed > 280) {
+            st.fistCharge = Math.min(1, (elapsed - 280) / 1150);
             if (st.fistCharge >= 1) {
               handleClear();
               st.fistStartMs = 0;
@@ -783,34 +827,67 @@
           st.fistCharge = 0;
         }
 
-        // 3 Fingers: Cycle 3D Model
+        // THREE FINGERS: Forward & Reverse 3D Model Switch
         if (primaryGesture === 'THREE') {
           st.isDrawing = false;
           st.prevMidDrawX = null;
-          if (!st.threeLock) {
-            st.threeLock = true;
-            selectModel(st.modelIdx + 1);
+          st.twoStartX = null;
+
+          if (st.threeStartX === null) {
+            st.threeStartX = pt.x;
+            if (now - st.lastModelSwitchMs > 500) {
+              st.lastModelSwitchMs = now;
+              selectModel(st.modelIdx + 1);
+            }
+          } else {
+            const dx = pt.x - st.threeStartX;
+            if (dx > 52 && now - st.lastModelSwitchMs > 450) {
+              st.threeStartX = pt.x;
+              st.lastModelSwitchMs = now;
+              selectModel(st.modelIdx + 1); // Forward
+            } else if (dx < -52 && now - st.lastModelSwitchMs > 450) {
+              st.threeStartX = pt.x;
+              st.lastModelSwitchMs = now;
+              selectModel(st.modelIdx - 1); // Reverse
+            }
           }
+          telemetryEl.textContent = `3 FINGERS: MOVE LEFT (PREV) / RIGHT (NEXT) 3D MODEL`;
           return;
         } else {
-          st.threeLock = false;
+          st.threeStartX = null;
         }
 
-        // 2 Fingers: Instant Color Switch
+        // TWO FINGERS: Clean Pen Lift + Forward & Reverse Color Switch
         if (primaryGesture === 'TWO') {
           st.isDrawing = false;
           st.prevMidDrawX = null;
           st.autoSpin = true;
-          if (now - st.lastColorSwitchMs > 850) {
-            st.lastColorSwitchMs = now;
-            selectColor(st.colorIdx + 1);
+
+          if (st.twoStartX === null) {
+            st.twoStartX = pt.x;
+            if (now - st.lastColorSwitchMs > 500) {
+              st.lastColorSwitchMs = now;
+              selectColor(st.colorIdx + 1);
+            }
+          } else {
+            const dx = pt.x - st.twoStartX;
+            if (dx > 52 && now - st.lastColorSwitchMs > 450) {
+              st.twoStartX = pt.x;
+              st.lastColorSwitchMs = now;
+              selectColor(st.colorIdx + 1); // Next Color
+            } else if (dx < -52 && now - st.lastColorSwitchMs > 450) {
+              st.twoStartX = pt.x;
+              st.lastColorSwitchMs = now;
+              selectColor(st.colorIdx - 1); // Reverse Color
+            }
           }
+          telemetryEl.textContent = `PEN LIFTED // 2 FINGERS: LEFT/RIGHT FOR COLOR`;
           return;
         } else {
-          st.lastColorSwitchMs = 0;
+          st.twoStartX = null;
         }
 
-        // 1 Finger: Laser Air Draw
+        // ONE FINGER: Continuous Laser Air Draw
         if (primaryGesture === 'DRAW') {
           const hex = BEAM_PALETTE[st.colorIdx].hex;
           if (!st.isDrawing) {
@@ -836,7 +913,7 @@
           return;
         }
 
-        // Open Palm: Eraser
+        // OPEN PALM: Precision Eraser
         if (primaryGesture === 'ERASE') {
           st.isDrawing = false;
           st.prevMidDrawX = null;
@@ -885,6 +962,7 @@
       }
       pumpAI();
 
+      // Centered & Viewport-Responsive 3D Projection (Never sinks to bottom)
       function project3D(x, y, z, W, H) {
         const cosY = Math.cos(st.rotY);
         const sinY = Math.sin(st.rotY);
@@ -896,13 +974,17 @@
         const y2 = y * cosX - z1 * sinX;
         const z2 = z1 * cosX + y * sinX;
 
-        const scale = (600 / (600 + z2 + 360)) * st.zoom3D;
-        return { x: W / 2 + x1 * scale, y: H / 2 + y2 * scale };
+        const responsiveFit = Math.min(W, H) / 620;
+        const scale = (600 / (600 + z2 + 360)) * st.zoom3D * responsiveFit;
+        return {
+          x: W * 0.5 + x1 * scale,
+          y: H * 0.47 + y2 * scale,
+        };
       }
 
       function draw3DModel(type, hex, t, W, H) {
         hCtx.strokeStyle = hex;
-        hCtx.lineWidth = 2;
+        hCtx.lineWidth = 2.2;
 
         if (type === '3D CUBE') {
           const s = 115;
